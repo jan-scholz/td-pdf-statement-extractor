@@ -14,11 +14,19 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-from docling.document_converter import DocumentConverter
+from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.pipeline_options import PdfPipelineOptions
+from docling.document_converter import DocumentConverter, PdfFormatOption
 
 
 def extract_markdown(pdf_path: str) -> str:
-    converter = DocumentConverter()
+    # Force CPU: transformers' rt_detr_v2 layout model uses float64, which MPS doesn't support.
+    pipeline_options = PdfPipelineOptions()
+    pipeline_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
+    converter = DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
+    )
     result = converter.convert(pdf_path)
     return result.document.export_to_markdown()
 
