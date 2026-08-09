@@ -51,24 +51,14 @@ alongside the PDFs. Deleting them is always safe — they are rebuilt on demand.
 
 ## Tests
 
-Fast unit tests (no docling required):
-
 ```sh
-uv run --with pytest,pandas python -m pytest tests/test_extract_pdf.py -v
+make test        # fast unit tests, no docling required
+make test-all    # everything, including the slow docling integration tests
+make coverage    # full suite plus an HTML report in htmlcov/
 ```
 
-All tests (including slow ones that depend on actual docling library):
-
-```sh
-uv run --with pytest,pandas,docling python -m pytest tests/ -v
-```
-
-Coverage report (HTML):
-
-```sh
-uv run --with pytest,pandas,pytest-cov,docling python -m pytest tests/ --cov=extract_pdf --cov-report=html
-open htmlcov/index.html
-```
+The badge above reports `make coverage`. `make test` alone is lower, because
+`extract_markdown` is only reached with docling installed.
 
 Rebuild the test PDF fixture (requires [pandoc](https://pandoc.org/)):
 

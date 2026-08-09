@@ -1,4 +1,4 @@
-.PHONY: install clean
+.PHONY: install test test-all coverage clean
 
 # Dependencies are declared inline (PEP 723) in each script, so there is no
 # pyproject.toml to sync against -- sync each script's environment instead.
@@ -7,7 +7,21 @@ install:
 	uv sync --script tests/test_docling.py
 	uv sync --script tests/test_extract_pdf.py
 
-# Note: tmp/ is deliberately left alone -- it holds real statement PDFs.
+# Fast unit tests: docling is imported lazily, so these need no heavy deps.
+test:
+	uv run --with pytest,pandas python -m pytest tests/test_extract_pdf.py -v
+
+test-all:
+	uv run --with pytest,pandas,docling python -m pytest tests/ -v
+
+# Runs the full suite: extract_markdown is only reached with docling installed.
+coverage:
+	uv run --with pytest,pandas,pytest-cov,docling python -m pytest tests/ \
+		--cov=extract_pdf --cov-report=term-missing --cov-report=html
+	@echo "open htmlcov/index.html"
+
+# Note: tmp/ is deliberately left alone -- it holds real statement PDFs, and
+# the *.docling.md caches next to them cost minutes to rebuild.
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 	rm -rf .pytest_cache htmlcov
