@@ -1,7 +1,7 @@
 .PHONY: install test test-all test-matrix coverage clean
 
 # Versions claimed by requires-python in the script headers.
-PYTHONS := 3.11 3.12 3.13 3.14
+PYTHONS := 3.10 3.11 3.12 3.13 3.14
 
 # Dependencies are declared inline (PEP 723) in each script, so there is no
 # pyproject.toml to sync against -- sync each script's environment instead.
