@@ -1,6 +1,6 @@
 # TD Credit Card Statement PDF Extractor
 
-![python: 3.11+](https://img.shields.io/badge/python-3.11%2B-blue) ![coverage: 96%](https://img.shields.io/badge/coverage-96%25-brightgreen) [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+![python: 3.11 | 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue) ![coverage: 96%](https://img.shields.io/badge/coverage-96%25-brightgreen) [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 Extracts transactions from TD credit card statement PDFs into CSV.
 

@@ -1,4 +1,7 @@
-.PHONY: install test test-all coverage clean
+.PHONY: install test test-all test-matrix coverage clean
+
+# Versions claimed by requires-python in the script headers.
+PYTHONS := 3.11 3.12 3.13 3.14
 
 # Dependencies are declared inline (PEP 723) in each script, so there is no
 # pyproject.toml to sync against -- sync each script's environment instead.
@@ -13,6 +16,17 @@ test:
 
 test-all:
 	uv run --with pytest,pandas,docling python -m pytest tests/ -v
+
+# Only the fast suite: matrixing docling would pull multi-GB torch wheels per
+# version, and failures there are upstream packaging rather than our code.
+# Worth running because pytest.ini turns warnings into errors, and which
+# warnings third-party code emits varies by interpreter version.
+test-matrix:
+	@for v in $(PYTHONS); do \
+		echo "=== Python $$v ==="; \
+		uv run --python $$v --with pytest,pandas python -m pytest \
+			tests/test_extract_pdf.py -q || exit 1; \
+	done
 
 # Runs the full suite: extract_markdown is only reached with docling installed.
 coverage:
