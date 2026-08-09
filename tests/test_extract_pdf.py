@@ -10,17 +10,7 @@
 
 import importlib
 import sys
-import types
 from pathlib import Path
-from unittest.mock import MagicMock
-
-# Stub out docling so extract_pdf can be imported without it
-if "docling" not in sys.modules:
-    docling_stub = types.ModuleType("docling")
-    docling_dc = types.ModuleType("docling.document_converter")
-    docling_dc.DocumentConverter = MagicMock()
-    sys.modules["docling"] = docling_stub
-    sys.modules["docling.document_converter"] = docling_dc
 
 # Add parent directory to path so we can import extract_pdf
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
