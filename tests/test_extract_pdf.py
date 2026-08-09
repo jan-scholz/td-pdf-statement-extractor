@@ -159,6 +159,32 @@ def test_parse_transaction_table_ragged_rows():
     assert extra["posting_date"] == pd.Timestamp(2025, 3, 6)
 
 
+UNPARSEABLE_DATE_MD = """\
+| TRANSACTION DATE | POSTING DATE | ACTIVITY DESCRIPTION | AMOUNT($) |
+|------------------|--------------|----------------------|-----------|
+| MAR 32           | MAR 4        | IMPOSSIBLE DAY       | $7.25     |
+| PAYMENT          | MAR 6        | PAYMENT - THANK YOU  | -$50.00   |
+|                  | MAR 8        | BLANK DATE           | $3.00     |
+"""
+
+
+def test_parse_transaction_table_unparseable_dates():
+    """A bad date yields None rather than raising; the row is still kept."""
+    df = parse_transaction_table(UNPARSEABLE_DATE_MD, datetime(2025, 3, 22))
+
+    # The amount gate does not filter these out -- their amounts are valid, so
+    # they reach the date parser and must survive it.
+    assert list(df["description"]) == ["IMPOSSIBLE DAY", "PAYMENT - THANK YOU", "BLANK DATE"]
+    assert df["transaction_date"].isna().all()
+
+    # A bad transaction date must not take the posting date down with it.
+    assert list(df["posting_date"]) == [
+        pd.Timestamp(2025, 3, 4),
+        pd.Timestamp(2025, 3, 6),
+        pd.Timestamp(2025, 3, 8),
+    ]
+
+
 # -- Parse Balance Block ---------------------
 def test_parse_balance_block():
     blocks = extract_table_blocks(YEAR_TRANSITION_MD)
