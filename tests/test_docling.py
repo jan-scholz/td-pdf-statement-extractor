@@ -9,6 +9,7 @@
 
 """Slow integration tests that require docling."""
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from extract_pdf import (
+    cache_path,
     extract_markdown,
     extract_table_blocks,
     parse_statement_date,
@@ -40,11 +42,18 @@ def test_extract_markdown():
     assert "GROCERY STORE" in md
 
 
-def test_process_pdf_integration():
-    pdf_path = str(TESTS_DIR / "doc.pdf")
+def test_process_pdf_integration(tmp_path):
+    # Copy the fixture out of the repo: process_pdf writes a .docling.md sidecar
+    # next to the PDF, and tests must not leave one in tests/.
+    pdf_path = str(shutil.copy(TESTS_DIR / "doc.pdf", tmp_path / "doc.pdf"))
     df = process_pdf(pdf_path)
 
     assert len(df) == 4
     assert "IKEA" in df["description"].values
     assert "COFFEE ROASTERS" in df["description"].values
     assert "GROCERY STORE" in df["description"].values
+
+    # Second pass hits the cache, so docling never runs again.
+    cached = process_pdf(pdf_path)
+    assert Path(cache_path(pdf_path)).exists()
+    assert cached.equals(df)

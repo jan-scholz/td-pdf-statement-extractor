@@ -2,6 +2,8 @@
 *.pdf
 !tests/doc.pdf
 *.csv
+# Cached docling output -- contains the full statement text
+*.docling.md
 
 # Python
 __pycache__/

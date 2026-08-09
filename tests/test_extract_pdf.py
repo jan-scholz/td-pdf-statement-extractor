@@ -9,6 +9,7 @@
 """Tests for extract_pdf parsing logic."""
 
 import importlib
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -22,7 +23,11 @@ import pandas as pd
 import pytest
 
 extract_pdf = importlib.import_module("extract_pdf")
+cache_path = extract_pdf.cache_path
 extract_table_blocks = extract_pdf.extract_table_blocks
+get_markdown = extract_pdf.get_markdown
+read_cached_markdown = extract_pdf.read_cached_markdown
+write_cached_markdown = extract_pdf.write_cached_markdown
 parse_amount = extract_pdf.parse_amount
 parse_balance_block = extract_pdf.parse_balance_block
 parse_statement_date = extract_pdf.parse_statement_date
@@ -216,10 +221,18 @@ SAMPLE_MD = """\
 """
 
 
+@pytest.fixture
+def fake_pdf(tmp_path):
+    """A real file standing in for a PDF, so the sidecar cache can be written."""
+    pdf = tmp_path / "statement.pdf"
+    pdf.write_bytes(b"%PDF-1.4 not really a pdf")
+    return pdf
+
+
 @patch.object(extract_pdf, "extract_markdown", return_value=SAMPLE_MD)
-def test_process_pdf(mock_extract):
-    df = process_pdf("fake.pdf")
-    mock_extract.assert_called_once_with("fake.pdf")
+def test_process_pdf(mock_extract, fake_pdf):
+    df = process_pdf(str(fake_pdf))
+    mock_extract.assert_called_once_with(str(fake_pdf))
     assert len(df) == 2
     assert list(df["description"]) == ["IKEA", "COFFEE ROASTERS"]
     assert list(df["amount"]) == [19.99, 12.34]
@@ -230,6 +243,82 @@ def test_process_pdf(mock_extract):
 
 
 @patch.object(extract_pdf, "extract_markdown", return_value="No tables here.")
-def test_process_pdf_no_tables(mock_extract):
+def test_process_pdf_no_tables(mock_extract, fake_pdf):
     with pytest.raises(ValueError, match="Could not find STATEMENT DATE"):
-        process_pdf("empty.pdf")
+        process_pdf(str(fake_pdf))
+
+
+# -- Markdown cache --------------------------
+def test_cache_path():
+    assert cache_path("/stmts/statement1.pdf") == Path("/stmts/statement1.docling.md")
+
+
+@patch.object(extract_pdf, "extract_markdown", return_value=SAMPLE_MD)
+def test_cache_hit_skips_docling(mock_extract, fake_pdf):
+    """The second run must not call extract_markdown at all."""
+    first = get_markdown(str(fake_pdf))
+    assert mock_extract.call_count == 1
+    assert cache_path(str(fake_pdf)).exists()
+
+    second = get_markdown(str(fake_pdf))
+    assert mock_extract.call_count == 1
+    assert second == first == SAMPLE_MD
+
+
+@patch.object(extract_pdf, "extract_markdown", return_value=SAMPLE_MD)
+def test_cache_invalidated_when_pdf_changes(mock_extract, fake_pdf):
+    get_markdown(str(fake_pdf))
+    fake_pdf.write_bytes(b"%PDF-1.4 a different statement")
+
+    get_markdown(str(fake_pdf))
+    assert mock_extract.call_count == 2
+
+
+@patch.object(extract_pdf, "extract_markdown", return_value=SAMPLE_MD)
+def test_cache_survives_touch(mock_extract, fake_pdf):
+    """Hashing, not mtime: re-writing identical bytes stays a cache hit."""
+    get_markdown(str(fake_pdf))
+    original = fake_pdf.read_bytes()
+    fake_pdf.write_bytes(original)
+    os.utime(fake_pdf, (0, 0))
+
+    get_markdown(str(fake_pdf))
+    assert mock_extract.call_count == 1
+
+
+@patch.object(extract_pdf, "extract_markdown", return_value=SAMPLE_MD)
+def test_refresh_bypasses_cache(mock_extract, fake_pdf):
+    get_markdown(str(fake_pdf))
+    get_markdown(str(fake_pdf), refresh=True)
+    assert mock_extract.call_count == 2
+
+
+@patch.object(extract_pdf, "extract_markdown", return_value=SAMPLE_MD)
+def test_corrupt_cache_is_ignored(mock_extract, fake_pdf):
+    """A cache file without a valid header is treated as a miss, not a crash."""
+    cache_path(str(fake_pdf)).write_text("garbage, no header\n| some | table |\n")
+
+    assert get_markdown(str(fake_pdf)) == SAMPLE_MD
+    assert mock_extract.call_count == 1
+
+
+def test_cached_markdown_round_trips_exactly(fake_pdf):
+    """Body must survive verbatim -- trailing newlines matter to block splitting."""
+    markdown = "| a |\n\n| b |\n\n"
+    write_cached_markdown(str(fake_pdf), markdown)
+    assert read_cached_markdown(str(fake_pdf)) == markdown
+
+
+def test_write_cache_failure_is_not_fatal(tmp_path, capsys):
+    """An unwritable directory warns; extraction still returns its markdown."""
+    read_only = tmp_path / "ro"
+    read_only.mkdir()
+    pdf = read_only / "statement.pdf"
+    pdf.write_bytes(b"%PDF-1.4 fake")
+    read_only.chmod(0o500)
+    try:
+        with patch.object(extract_pdf, "extract_markdown", return_value=SAMPLE_MD):
+            assert get_markdown(str(pdf)) == SAMPLE_MD
+    finally:
+        read_only.chmod(0o700)
+    assert "could not write" in capsys.readouterr().err.lower()

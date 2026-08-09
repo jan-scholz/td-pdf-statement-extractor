@@ -36,6 +36,19 @@ Print table blocks to stderr for debugging:
 uv run extract_pdf.py *.pdf --debug
 ```
 
+Re-runs reuse the sidecar and skip docling entirely. The cache is keyed on the
+PDF's SHA-256, so an unchanged statement stays valid even if it is
+re-downloaded or copied, and an edited one is re-extracted automatically.
+
+Force re-extraction (e.g. after upgrading docling):
+
+```sh
+uv run extract_pdf.py *.pdf --refresh
+```
+
+The `*.docling.md` files contain the full statement text and are gitignored
+alongside the PDFs. Deleting them is always safe — they are rebuilt on demand.
+
 ## Tests
 
 Fast unit tests (no docling required):

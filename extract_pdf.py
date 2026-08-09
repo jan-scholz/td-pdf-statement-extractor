@@ -8,12 +8,17 @@
 
 """Extract transactions from TD credit card statement PDFs to CSV."""
 
+import hashlib
 import re
 import sys
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+
+# distinct suffix from plain .md so a single .gitignore rule can exclude these
+CACHE_SUFFIX = ".docling.md"
+CACHE_HEADER_RE = re.compile(r"<!-- docling-cache sha256:([0-9a-f]{64}) -->$")
 
 
 def extract_markdown(pdf_path: str) -> str:
@@ -31,6 +36,62 @@ def extract_markdown(pdf_path: str) -> str:
     )
     result = converter.convert(pdf_path)
     return result.document.export_to_markdown()
+
+
+def cache_path(pdf_path: str) -> Path:
+    """Sidecar cache file for a PDF: statement.pdf -> statement.docling.md."""
+    path = Path(pdf_path)
+    return path.with_name(path.stem + CACHE_SUFFIX)
+
+
+def file_digest(path: str | Path) -> str:
+    """SHA-256 of a file's contents, read in chunks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def read_cached_markdown(pdf_path: str) -> str | None:
+    """Return cached markdown for a PDF, or None if absent or stale.
+
+    Staleness is keyed on the PDF's content hash rather than its mtime, so
+    re-downloading or copying an unchanged statement is still a cache hit.
+    """
+    path = cache_path(pdf_path)
+    if not path.exists():
+        return None
+    try:
+        header, _, body = path.read_text().partition("\n")
+    except OSError:
+        return None
+    match = CACHE_HEADER_RE.match(header.strip())
+    if not match or match.group(1) != file_digest(pdf_path):
+        return None
+    return body
+
+
+def write_cached_markdown(pdf_path: str, markdown: str) -> None:
+    """Write the sidecar cache. A failure here must not fail the extraction."""
+    path = cache_path(pdf_path)
+    try:
+        header = f"<!-- docling-cache sha256:{file_digest(pdf_path)} -->"
+        path.write_text(f"{header}\n{markdown}")
+    except OSError as exc:
+        print(f"  Warning: could not write {path}: {exc}", file=sys.stderr)
+
+
+def get_markdown(pdf_path: str, refresh: bool = False) -> str:
+    """Markdown for a PDF, from the sidecar cache when it is still valid."""
+    if not refresh:
+        cached = read_cached_markdown(pdf_path)
+        if cached is not None:
+            print(f"  Using cached {cache_path(pdf_path).name}", file=sys.stderr)
+            return cached
+    markdown = extract_markdown(pdf_path)
+    write_cached_markdown(pdf_path, markdown)
+    return markdown
 
 
 def extract_table_blocks(markdown: str) -> list[str]:
@@ -142,10 +203,10 @@ def parse_balance_block(blocks: list[str]) -> dict[str, float]:
     return {}
 
 
-def process_pdf(pdf_path: str, debug: bool = False) -> pd.DataFrame:
+def process_pdf(pdf_path: str, debug: bool = False, refresh: bool = False) -> pd.DataFrame:
     """Extract and parse all transactions from a single PDF."""
     print(f"Processing {pdf_path} ...", file=sys.stderr)
-    markdown = extract_markdown(pdf_path)
+    markdown = get_markdown(pdf_path, refresh=refresh)
     blocks = extract_table_blocks(markdown)
     statement_date = parse_statement_date(blocks)
     print(f"  Statement date: {statement_date.date()}", file=sys.stderr)
@@ -179,6 +240,11 @@ def main():  # pragma: no cover
     parser.add_argument(
         "--debug", action="store_true", help="print table blocks to stderr"
     )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help=f"re-run docling and rewrite the *{CACHE_SUFFIX} caches",
+    )
     args = parser.parse_args()
 
     all_frames = []
@@ -186,7 +252,7 @@ def main():  # pragma: no cover
         if not Path(pdf_path).exists():
             print(f"Error: {pdf_path} not found", file=sys.stderr)
             continue
-        df = process_pdf(pdf_path, debug=args.debug)
+        df = process_pdf(pdf_path, debug=args.debug, refresh=args.refresh)
         if not df.empty:
             df["source_file"] = Path(pdf_path).name
             all_frames.append(df)
