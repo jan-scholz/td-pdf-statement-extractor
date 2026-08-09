@@ -10,6 +10,7 @@
 
 import importlib
 import sys
+from datetime import datetime
 from pathlib import Path
 
 # Add parent directory to path so we can import extract_pdf
@@ -131,6 +132,31 @@ def test_year_transition():
     # JAN 5 transaction stays in 2026
     jan5 = combined[combined["description"] == "GROCERY STORE"].iloc[0]
     assert jan5["transaction_date"] == pd.Timestamp(2026, 1, 5)
+
+
+RAGGED_MD = """\
+| TRANSACTION DATE | POSTING DATE | ACTIVITY DESCRIPTION | AMOUNT($) |
+|------------------|--------------|----------------------|-----------|
+| MAR 1            | MAR 2        | COFFEE SHOP          | $4.50     |
+| MAR 3            | MAR 4        | NO TRAILING PIPE     | $7.25
+| MAR 5            | MAR 6        | EXTRA CELLS          | $9.99     | JUNK |
+| MAR 7            | MAR 8        | TRUNCATED
+"""
+
+
+def test_parse_transaction_table_ragged_rows():
+    """Rows with too few or too many cells are handled without padding."""
+    df = parse_transaction_table(RAGGED_MD, datetime(2025, 3, 22))
+
+    # AMOUNT($) is the last column, so a truncated row always loses its amount
+    # and is dropped by the parse_amount check.
+    assert list(df["description"]) == ["COFFEE SHOP", "NO TRAILING PIPE", "EXTRA CELLS"]
+    assert list(df["amount"]) == [4.50, 7.25, 9.99]
+
+    # Cells past the end of the header are ignored rather than shifting columns.
+    extra = df[df["description"] == "EXTRA CELLS"].iloc[0]
+    assert extra["transaction_date"] == pd.Timestamp(2025, 3, 5)
+    assert extra["posting_date"] == pd.Timestamp(2025, 3, 6)
 
 
 # -- Parse Balance Block ---------------------

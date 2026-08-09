@@ -99,8 +99,8 @@ def parse_transaction_table(block: str, statement_date: datetime) -> pd.DataFram
 
     data_rows = []
     for row in rows[1:]:
-        if len(row) < len(header):
-            row.extend([""] * (len(header) - len(row)))
+        # Ragged rows need no padding: zip truncates to the shorter sequence and
+        # every field below is read with a "" default.
         record = dict(zip(header, row))
 
         amount = parse_amount(record.get("AMOUNT($)", ""))
