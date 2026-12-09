@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "docling",
+#     "docling>=2.157.0",
 #     "pandas",
 #     "pytest",
 # ]

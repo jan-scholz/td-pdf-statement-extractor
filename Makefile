@@ -15,7 +15,7 @@ test:
 	uv run --with pytest,pandas python -m pytest tests/test_extract_pdf.py -v
 
 test-all:
-	uv run --with pytest,pandas,docling python -m pytest tests/ -v
+	uv run --with pytest,pandas,"docling>=2.157.0" python -m pytest tests/ -v
 
 # Only the fast suite: matrixing docling would pull multi-GB torch wheels per
 # version, and failures there are upstream packaging rather than our code.
@@ -30,7 +30,7 @@ test-matrix:
 
 # Runs the full suite: extract_markdown is only reached with docling installed.
 coverage:
-	uv run --with pytest,pandas,pytest-cov,docling python -m pytest tests/ \
+	uv run --with pytest,pandas,pytest-cov,"docling>=2.157.0" python -m pytest tests/ \
 		--cov=extract_pdf --cov-report=term-missing --cov-report=html
 	@echo "open htmlcov/index.html"
 

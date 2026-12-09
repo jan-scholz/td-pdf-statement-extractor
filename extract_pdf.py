@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "docling",
+#     "docling>=2.157.0",
 #     "pandas",
 # ]
 # ///
@@ -28,9 +28,12 @@ def extract_markdown(pdf_path: str) -> str:
     from docling.datamodel.pipeline_options import PdfPipelineOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
-    # Force CPU: transformers' rt_detr_v2 layout model uses float64, which MPS doesn't support.
-    pipeline_options = PdfPipelineOptions()
-    pipeline_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
+    # No OCR: statements are digital PDFs with a text layer, so OCR only reads text
+    # inside images (logos, ads) yet takes ~85% of conversion time.
+    # AUTO picks MPS on Apple Silicon; the float64 problem that once forced CPU for the
+    # layout model is gone as of docling 2.157 (TableFormer stays on CPU regardless).
+    pipeline_options = PdfPipelineOptions(do_ocr=False)
+    pipeline_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.AUTO)
     converter = DocumentConverter(
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
     )
