@@ -69,3 +69,18 @@ pandoc -o tests/doc.pdf tests/doc.md
 # Dependencies
 
 Dependencies `docling` and `pandas` are declared inline in the script and managed automatically by `uv run`. [Docling](https://github.com/DS4SD/docling) for PDF-to-markdown conversion was the only PDF extractor that was able to extract transaction tables consistently.
+
+## Docling configuration
+
+`extract_markdown` runs docling's standard pipeline (Heron layout model +
+TableFormer) with OCR turned off and the accelerator on `AUTO`. TD statements
+are digital PDFs with a text layer, so OCR only read text inside images (logos,
+ads) while taking ~85% of conversion time.
+
+The Granite-Docling v2 500M/2B VLMs were rejected. They read text from the page
+image rather than the PDF's text layer, which garbles merchant names. They also
+lay out the tables differently (headers, header rows merged with data, the
+balance summary as plain text), so the parser would need rework for no gain in
+accuracy. The GPU helps only the layout model (1.6 s → 0.6 s); docling keeps
+TableFormer on the CPU. A scanned statement without a text layer would need OCR
+turned back on.
