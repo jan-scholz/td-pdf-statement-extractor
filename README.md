@@ -1,6 +1,6 @@
 # TD Credit Card Statement PDF Extractor
 
-![python: 3.10 | 3.11 | 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue) ![coverage: 96%](https://img.shields.io/badge/coverage-96%25-brightgreen) [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+![python: 3.10 | 3.11 | 3.12 | 3.13 | 3.14 | 3.15](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-blue) ![coverage: 96%](https://img.shields.io/badge/coverage-96%25-brightgreen) [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 Extracts transactions from TD credit card statement PDFs into CSV.
 
@@ -55,9 +55,13 @@ alongside the PDFs. Deleting them is always safe — they are rebuilt on demand.
 make test        # fast unit tests, no docling required
 make test-all    # everything, including the slow docling integration tests
 make coverage    # full suite plus an HTML report in htmlcov/
+make test-matrix # fast unit tests on every supported Python version
 ```
 
-The badge above reports `make coverage`. `make test` alone is lower, because
+The full suite, including the docling integration tests, passes on Python
+3.10–3.15 with docling 2.158.
+
+The coverage badge reports `make coverage`. `make test` alone is lower, because
 `extract_markdown` is only reached with docling installed.
 
 Rebuild the test PDF fixture (requires [pandoc](https://pandoc.org/)):
